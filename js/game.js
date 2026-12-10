@@ -98,6 +98,25 @@
     return null;
   }
 
+  /* ---------------- ?debug: on-screen sound diagnostics (players never see it) ---------------- */
+  const DEBUG = params.has('debug');
+  const dbgLines = [];
+  function dbg(msg) {
+    if (!DEBUG) return;
+    let box = document.getElementById('dbg');
+    if (!box) {
+      box = document.createElement('pre'); box.id = 'dbg';
+      box.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:99;margin:0;padding:6px 8px;max-width:92vw;background:#1f2025;color:#f3c893;font:12px/1.3 monospace;white-space:pre-wrap;pointer-events:none;opacity:.92';
+      document.body.append(box);
+    }
+    dbgLines.push(msg); if (dbgLines.length > 8) dbgLines.shift();
+    box.textContent = 'sound debug\n' + dbgLines.join('\n');
+  }
+  if (DEBUG) {
+    dbg(navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 120));
+    setInterval(() => { const a = sfx && sfx.ctx; dbg('tick: ' + (a ? a.state + ' t=' + a.currentTime.toFixed(1) : 'no context yet') + ' muted=' + sfx.muted); }, 3000);
+  }
+
   /* ---------------- music ----------------
      Original chiptune loops, written as notes here and played live with Web Audio.
      Each track: bpm, one chord per bar (two if separated by a space), and a melody
@@ -224,15 +243,25 @@
   // browsers only allow sound after the player clicks, taps or presses a key:
   // listen in the capture phase so every click counts, even on menu buttons
   let audioReady = false;
-  ['pointerdown', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, () => { audioReady = true; sfx.ensure(); }, true));
+  ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => { audioReady = true; sfx.ensure(ev); }, true));
 
   /* ---------------- sound ---------------- */
   const sfx = (() => {
-    let ac = null, muted = false;
+    let ac = null, muted = false, unlocked = false;
     try { muted = localStorage.getItem('influence-muted') === '1'; } catch (e) {}
-    function ensure() {
-      if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } }
-      if (ac.state === 'suspended' && !document.hidden) ac.resume();
+    // call from inside a tap/click/key handler: phones only allow sound from those
+    function ensure(ev) {
+      if (!ac) {
+        try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { dbg('no audio: ' + e.message); return; }
+        ac.onstatechange = () => dbg('state ' + ac.state);
+      }
+      // wake from any stopped state ("suspended", or "interrupted" on iPhones)
+      if (ac.state !== 'running' && !document.hidden) ac.resume().then(() => dbg('resumed on ' + ev), e => dbg('resume failed on ' + ev + ': ' + e.message));
+      // iPhones also want a sound started during a real tap (finger lift) or click
+      if (!unlocked && ev !== 'pointerdown' && ev !== 'touchstart') {
+        unlocked = true;
+        try { const src = ac.createBufferSource(); src.buffer = ac.createBuffer(1, 1, 22050); src.connect(ac.destination); src.start(0); dbg('unlock on ' + ev); } catch (e) {}
+      }
       music.wake(ac);
     }
     function tone(f, d, o = {}) {
@@ -250,6 +279,7 @@
     return {
       ensure,
       get muted() { return muted; },
+      get ctx() { return ac; },
       toggle() { muted = !muted; try { localStorage.setItem('influence-muted', muted ? '1' : '0'); } catch (e) {} music.setMuted(muted); },
       blip: () => tone(1250, 0.025, { vol: 0.012 }),
       move: () => tone(700, 0.04, { vol: 0.025 }),
@@ -910,8 +940,10 @@
       const b = el('button', '▶', 'start-btn'); b.type = 'button'; b.setAttribute('aria-label', 'Start');
       boxMenu.append(b);
       await guard(new Promise(r => {
-        const go = () => { ['pointerdown', 'keydown'].forEach(ev => document.removeEventListener(ev, go, true)); setTimeout(r, 0); };
-        ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, go, true));
+        // continue on the finger lift / click, the same tap that phones accept for sound
+        const evs = ['pointerup', 'keydown'];
+        const go = () => { evs.forEach(ev => document.removeEventListener(ev, go, true)); setTimeout(r, 0); };
+        evs.forEach(ev => document.addEventListener(ev, go, true));
       }));
       clearMenu();
       sfx.pick();
