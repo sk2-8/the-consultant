@@ -159,7 +159,7 @@
 
   const LOOKS = {
     player:  { hair: 'ink',   hairStyle: 'long', skin: 'peach', coat: 'coral', shirt: 'lav', pants: 'navy' },
-    player2: { hair: 'ink',   hairStyle: 'short', skin: 'brick', coat: 'teal', shirt: 'lav', accent: 'gold', pants: 'navy' },
+    player2: { hair: 'ink',   hairStyle: 'short', skin: 'gold',  coat: 'teal', shirt: 'lav', accent: 'gold', pants: 'navy' },
     manager: { hair: 'cocoa', hairStyle: 'crop', skin: 'gold',  coat: 'slate', shirt: 'lav', accent: 'plum', pants: 'navy' },
     newhire: { hair: 'gold',  hairStyle: 'short', skin: 'gold', coat: 'sky', shirt: 'lav', pants: 'slate' },
     partner: { hair: 'rose',  hairStyle: 'crop', skin: 'peach', coat: 'navy', shirt: 'lav', accent: 'coral', pants: 'ink' },
