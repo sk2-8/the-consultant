@@ -133,6 +133,22 @@
         chords: ['Am', 'F', 'C', 'G', 'Am', 'F', 'Dm E', 'Am'],
         melody: ['A4 - C5 - E5 - - -', 'F5 - E5 - C5 - - -', 'E5 - G5 - C5 - D5 -', 'B4 - - - G4 - - -',
                  'A4 - C5 - E5 - A5 -', 'G5 - F5 - E5 - C5 -', 'D5 - F5 - E5 - G#4 -', 'A4 - - - . . . .'] },
+      // scenarios 2-4: same calm feel as "work", but each in its own key, rhythm and sound
+      // scenario 2: F major, rolling up-and-down arpeggios, soft flute-like lead
+      work2: { bpm: 96, arp: 'updown', hats: false, quiet: true, lead: 'triangle',
+        chords: ['F', 'Dm', 'A#', 'C', 'F', 'Am', 'A# C', 'F'],
+        melody: ['C6 - A5 - F5 - A5 C6', 'D6 - - - A5 - - -', 'A#5 - D6 - F6 - D6 -', 'C6 - - - G5 - - -',
+                 'A5 - C6 - F6 - E6 D6', 'C6 - - - E5 - A5 -', 'A#5 - A5 - G5 - E5 -', 'F5 - - - . . . .'] },
+      // scenario 3: D major waltz (3/4), music-box lead over "oom-pah-pah" chords
+      work3: { bpm: 108, bar: 12, arp: 'waltz', bass: 'waltz', hats: false, quiet: true, lead: 'sine',
+        chords: ['D', 'A', 'Bm', 'G', 'D', 'G', 'Em A', 'D'],
+        melody: ['F#5 - - - A5 -', 'E5 - - - C#5 -', 'D5 - F#5 - B5 -', 'A5 - - - G5 -',
+                 'F#5 - A5 - D6 -', 'B5 - - - G5 -', 'E5 - G5 - C#5 -', 'D5 - - - - -'] },
+      // scenario 4: E major, slow held chords with a high, gentle melody
+      work4: { bpm: 80, arp: 'pad', bass: 'long', hats: false, quiet: true, lead: 'triangle',
+        chords: ['E', 'C#m', 'A', 'B', 'E', 'G#m', 'A B', 'E'],
+        melody: ['G#5 - - - B5 - E6 -', 'E6 - - - C#6 - - -', 'C#6 - - - A5 - E5 -', 'F#5 - - - - - . .',
+                 'G#5 - B5 - E6 - F#6 -', 'G#6 - - - D#6 - B5 -', 'C#6 - B5 - A5 - F#5 -', 'E5 - - - - - . .'] },
       ending: { bpm: 100, arp: 'fast', hats: true,
         chords: ['F', 'G', 'Em', 'Am', 'F', 'G', 'C', 'C'],
         melody: ['A5 - - - G5 - F5 -', 'G5 - - - D5 - - -', 'E5 - G5 - B5 - - -', 'A5 - - - - - . .',
@@ -145,19 +161,22 @@
 
     // turn a track into 16th-note steps: { lead:[midi,len], bass, arp, hat }
     function compile(t) {
-      const steps = [];
+      const steps = [], BAR = t.bar || 16; // 16 steps = a 4/4 bar of 16th notes; 12 = 3/4
       t.chords.forEach((cs, bar) => {
         const parts = cs.split(' ').map(chord);
-        for (let i = 0; i < 16; i++) {
-          const ch = parts[Math.min(parts.length - 1, Math.floor(i / (16 / parts.length)))];
-          const st = {};
-          const partLen = 16 / parts.length, partStart = i % partLen === 0;
+        const partLen = BAR / parts.length;
+        for (let i = 0; i < BAR; i++) {
+          const ch = parts[Math.min(parts.length - 1, Math.floor(i / partLen))];
+          const st = {}, partStart = i % partLen === 0;
           if (t.bass === 'long') { if (partStart) st.bass = [36 + ch.root, partLen]; }
+          else if (t.bass === 'waltz') { if (i % 12 === 0 || (partStart && i)) st.bass = [36 + ch.root, 4]; }
           else if (t.bass === 'run') { if (i % 2 === 0) st.bass = [(i % 4 ? 48 : 36) + ch.root, 2]; }
           else if (i % 8 === 0) st.bass = [36 + ch.root, 7];
           else if (i % 8 === 4) st.bass = [48 + ch.root, 3];
           const pool = ch.ivs.concat(12).map(v => 60 + ch.root + v);
           if (t.arp === 'pad') { if (partStart) st.pad = [ch.ivs.map(v => 57 + ((ch.root + v - 9 + 12) % 12)), partLen]; }
+          else if (t.arp === 'waltz') { if (i % 4 === 0 && i % 12) st.stab = ch.ivs.map(v => 60 + ch.root + v); }
+          else if (t.arp === 'updown') { if (i % 2 === 0) st.arp = pool[[0, 1, 2, 3, 2, 1][(i / 2) % 6]]; }
           else if (t.arp === 'fast' || i % 2 === 0) st.arp = pool[(t.arp === 'fast' ? i : i / 2) % pool.length];
           if (t.hats && i % 4 === 2) st.hat = true;
           steps.push(st);
@@ -166,7 +185,7 @@
         toks.forEach((tok, k) => {
           if (tok === '-' || tok === '.') return;
           let len = 1; while (toks[k + len] === '-') len++;
-          steps[bar * 16 + k * 2].lead = [midi(tok), len * 2];
+          steps[bar * BAR + k * 2].lead = [midi(tok), len * 2];
         });
       });
       return steps;
@@ -200,9 +219,12 @@
       while (cur.next < ac.currentTime + 0.2) {
         const st = steps[cur.step % steps.length], t0 = cur.next, dest = cur.gain;
         if (st.lead) {
-          if (t.arp === 'pad') note('square', hz(st.lead[0]), t0, st.lead[1] * sd, 0.026, dest, 0.06, 0.8); // swelling, held
-          else note('square', hz(st.lead[0]), t0, st.lead[1] * sd, 0.028 * q, dest);
+          const type = t.lead || 'square', v = (type === 'square' ? 0.028 : 0.07) * q; // soft waveforms need more level
+          if (t.arp === 'pad') note(type, hz(st.lead[0]), t0, st.lead[1] * sd, type === 'square' ? 0.026 : v, dest, 0.06, 0.8); // swelling, held
+          else if (type === 'sine') note(type, hz(st.lead[0]), t0, st.lead[1] * sd, v, dest, 0.004, 0.35); // music-box pluck
+          else note(type, hz(st.lead[0]), t0, st.lead[1] * sd, v, dest);
         }
+        if (st.stab) st.stab.forEach(m => note('square', hz(m), t0, sd * 1.5, 0.007 * q, dest));
         if (st.bass) note('triangle', hz(st.bass[0]), t0, st.bass[1] * sd, 0.11 * q, dest);
         if (st.pad) st.pad[0].forEach(m => note('triangle', hz(m), t0, st.pad[1] * sd, 0.035, dest, 0.35, 0.8));
         if (st.arp) note('square', hz(st.arp), t0, sd * (t.arp === 'fast' ? 0.9 : 1.8), 0.008 * q, dest);
@@ -806,7 +828,7 @@
 
   async function runScenario(i) {
     const sc = C.scenarios[i];
-    music.play('work');
+    music.play(['work', 'work2', 'work3', 'work4'][i] || 'work'); // office theme continues into scenario 1
     await fadeTo(() => stageScene(sc.scene));
     setBack('office');
     await banner(i + 1, sc.title);
@@ -1111,5 +1133,5 @@
   else main().catch(err => { console.error(err); const pre = el('pre', 'ERROR ' + String(err && err.stack || err)); pre.id = 'result'; document.body.append(pre); });
   // test hook: ?keys=Enter,Enter,ArrowUp,... sent one every ?every=ms (default 1500)
   (params.get('keys') || '').split(',').filter(Boolean).forEach((k, i) => setTimeout(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: k })), (+params.get('every') || 1500) * (i + 1)));
-  window.__game = { state: () => state, score, MAX, scenarioScores, paginate };
+  window.__game = { state: () => state, score, MAX, scenarioScores, paginate, music };
 })();
