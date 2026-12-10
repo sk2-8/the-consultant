@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>The Consultant: A Month in the Life</title>
+  <meta name="theme-color" content="#1f2025">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="app">
+    <div id="hud" hidden>
+      <button id="back" type="button" hidden></button>
+      <span id="hud-week"></span>
+      <span id="hud-pts"></span>
+      <button id="mute" type="button" aria-pressed="false"></button>
+    </div>
+    <div id="stage-wrap">
+      <canvas id="stage" width="240" height="160" aria-label="Game scene"></canvas>
+      <div id="banner" hidden><div id="banner-week"></div><div id="banner-title"></div></div>
+      <h1 id="logo" hidden></h1>
+    </div>
+    <section id="box" aria-live="polite">
+      <div id="box-tag" hidden></div>
+      <p id="box-text"></p>
+      <div id="box-menu" class="menu"></div>
+      <div id="box-more" aria-hidden="true">▼</div>
+    </section>
+  </main>
+
+  <div id="overlay" hidden>
+    <section id="panel" role="dialog" aria-modal="true"></section>
+  </div>
+
+  <noscript>This game needs JavaScript turned on.</noscript>
+  <script src="js/content.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
