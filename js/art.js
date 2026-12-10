@@ -159,6 +159,7 @@
 
   const LOOKS = {
     player:  { hair: 'ink',   hairStyle: 'long', skin: 'peach', coat: 'coral', shirt: 'lav', pants: 'navy' },
+    player2: { hair: 'ink',   hairStyle: 'short', skin: 'brick', coat: 'teal', shirt: 'lav', accent: 'gold', pants: 'navy' },
     manager: { hair: 'cocoa', hairStyle: 'crop', skin: 'gold',  coat: 'slate', shirt: 'lav', accent: 'plum', pants: 'navy' },
     newhire: { hair: 'gold',  hairStyle: 'short', skin: 'gold', coat: 'sky', shirt: 'lav', pants: 'slate' },
     partner: { hair: 'rose',  hairStyle: 'crop', skin: 'peach', coat: 'navy', shirt: 'lav', accent: 'coral', pants: 'ink' },
@@ -329,6 +330,17 @@
       rect(c, 0, 140, W, 20, 'ink');
     },
     floor(c) { drawOverworld(c); },
+    // character select: a small stage with two spotlights
+    select(c) {
+      bands(c, 0, 0, W, [['ink', 20], ['navy', 90]]);
+      for (let i = 0; i < 24; i++) px(c, (i * 37 + 11) % W, (i * 13) % 18, i % 4 ? 'slate' : 'lav');
+      [80, 160].forEach(cx => {
+        for (let y = 0; y < 110; y++) { const w = 6 + y * 0.3; rect(c, Math.round(cx - w), y, Math.round(w * 2), 1, y % 2 ? 'navy' : 'slate'); }
+      });
+      rect(c, 0, 110, W, 50, 'cocoa'); rect(c, 0, 110, W, 2, 'brick');
+      for (let x = 0; x < W; x += 24) rect(c, x, 112, 1, 48, 'plum');
+      [80, 160].forEach(cx => { ellipse(c, cx, 124, 30, 8, 'ink'); ellipse(c, cx, 121, 30, 8, 'slate'); ellipse(c, cx, 120, 26, 6, 'sky'); });
+    },
     ballroom(c) {
       rect(c, 0, 0, W, 76, 'plum');
       for (let x = 6; x < W; x += 38) { rect(c, x, 0, 8, 76, 'brick'); rect(c, x + 1, 0, 1, 76, 'pink'); }

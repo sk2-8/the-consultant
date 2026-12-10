@@ -136,6 +136,7 @@ button { font: inherit; color: inherit; }
   font-size: 64px; line-height: 1; color: var(--coral);
   animation: blink 1s steps(2) infinite;
 }
+.start-btn.confirm { margin-top: 6px; font-size: 52px; }
 .start-btn:focus-visible { outline: 2px dashed var(--coral); }
 
 /* placeholders the author still needs to write: shown in pink */

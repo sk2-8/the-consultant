@@ -338,9 +338,9 @@
       fg: A.SCENES[name + 'Front'] ? renderStatic(A.SCENES[name + 'Front']) : null,
     };
     view.bg = sceneCache[name].bg; view.fg = sceneCache[name].fg;
-    view.actors = []; view.fx = []; view.markers = []; view.mode = 'scene';
+    view.actors = []; view.fx = []; view.markers = []; view.mode = 'scene'; view.cursor = null;
   }
-  const lookOf = k => (k.startsWith('crowd') ? A.CROWD[+k.slice(5)] : A.LOOKS[k]);
+  const lookOf = k => (k === 'player' ? A.LOOKS[state.look || 'player'] : k.startsWith('crowd') ? A.CROWD[+k.slice(5)] : A.LOOKS[k]);
   function addActor(id, look, x, y, pose = 'down', layer = 1) {
     const a = { id, look: typeof look === 'string' ? lookOf(look) : look, x, y, pose, frame: 0, hop: 0, layer };
     view.actors.push(a); return a;
@@ -359,7 +359,10 @@
     const sorted = view.actors.slice().sort((a, b) => a.y - b.y);
     const drawActor = a => {
       const off = a.hop > 0 ? -Math.round(Math.abs(Math.sin((a.hop / 12) * Math.PI)) * 5) : 0;
-      ctx.drawImage(A.person(a.look, a.pose, a.frame), Math.round(a.x), Math.round(a.y + off));
+      const img = A.person(a.look, a.pose, a.frame), k = a.scale || 1;
+      if (a.dim) ctx.globalAlpha = 0.45;
+      ctx.drawImage(img, Math.round(a.x - (img.width * (k - 1)) / 2), Math.round(a.y + off * k - img.height * (k - 1)), img.width * k, img.height * k);
+      ctx.globalAlpha = 1;
     };
     sorted.filter(a => a.layer === 0).forEach(drawActor);
     if (view.fg) ctx.drawImage(view.fg, 0, 0);
@@ -370,6 +373,12 @@
       const img = A.ICONS.bang;
       ctx.drawImage(img, x - img.width, y + bob, img.width * 2, img.height * 2);
     });
+    // character select cursor: a bobbing down-arrow
+    if (view.cursor) {
+      const [x, y] = view.cursor, b = Math.round(Math.sin(view.t / 8) * 2);
+      for (let r = 0; r < 6; r++) { ctx.fillStyle = A.P.ink; ctx.fillRect(x - 7 + r, y + b + r, 14 - r * 2, 1); }
+      for (let r = 0; r < 4; r++) { ctx.fillStyle = A.P.coral; ctx.fillRect(x - 5 + r, y + b + r, 10 - r * 2, 1); }
+    }
     // effects
     view.fx.forEach(f => {
       if (f.delay > 0) return;
@@ -527,7 +536,7 @@
     sfx.pick();
     // stop everything that is running, then unwind the flow
     typing = false; finishTyping = null; advanceResolver = null;
-    walkTarget = null; walker.path = []; held.length = 0; clearTimeout(lockedTimer);
+    walkTarget = null; picker = null; walker.path = []; held.length = 0; clearTimeout(lockedTimer);
     clearMenu(); closePanel();
     view.markers = []; view.fx = []; view.fade = 0; view.mode = 'scene';
     $('#banner').hidden = true; box.classList.remove('waiting');
@@ -557,6 +566,13 @@
       return;
     }
     if (e.key === 'Escape' || e.key === 'Backspace') { if (backTo) { e.preventDefault(); goBack(); } return; }
+    if (picker) {
+      const k = e.key;
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); picker.select(0); }
+      else if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); picker.select(1); }
+      else if (k === 'Enter' || k === ' ' || k === 'z' || k === 'Z') { e.preventDefault(); picker.confirm(); }
+      return;
+    }
     if (handleMenuKey(e)) { e.preventDefault(); return; }
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'z' || e.key === 'Z') { e.preventDefault(); onAdvanceInput(); return; }
     if (e.key === 'm' || e.key === 'M') { sfx.toggle(); renderMute(); }
@@ -566,6 +582,11 @@
   box.addEventListener('click', e => { sfx.ensure(); if (!e.target.closest('.menu')) onAdvanceInput(); });
   cv.addEventListener('pointerdown', e => {
     sfx.ensure();
+    if (picker) { // tap a character to pick them; tap them again to confirm
+      const r = cv.getBoundingClientRect(), i = (e.clientX - r.left) / r.width < 0.5 ? 0 : 1;
+      if (i === picker.i) picker.confirm(); else picker.select(i);
+      return;
+    }
     if (view.mode === 'walk') {
       const r = cv.getBoundingClientRect();
       tapWalk(Math.floor(((e.clientX - r.left) / r.width) * 15), Math.floor(((e.clientY - r.top) / r.height) * 10));
@@ -930,6 +951,50 @@
   }
 
   /* =====================================================================
+     CHARACTER SELECT (after "New game")
+     ===================================================================== */
+  const CHARACTERS = ['player', 'player2'];
+  let picker = null; // { i, select(i), confirm() } while the select screen is open
+  async function chooseCharacter(start = 0) {
+    if (FAST) return CHARACTERS[0];
+    await fadeTo(() => {
+      setScene('select');
+      CHARACTERS.forEach((k, i) => addActor('c' + i, A.LOOKS[k], (i ? 160 : 80) - 9, 99, 'down'));
+    });
+    $('#hud').hidden = false; $('#hud-week').textContent = ''; $('#hud-pts').textContent = '';
+    setBack('title');
+    setTag(null); clearMenu();
+    boxText.textContent = UI.chooseCharacter || ''; boxText.classList.toggle('todo', isTodo(UI.chooseCharacter));
+    const ok = el('button', '▶', 'start-btn confirm'); ok.type = 'button'; ok.setAttribute('aria-label', 'Confirm');
+    boxMenu.append(ok);
+    const anim = setInterval(() => { // idle animation for the highlighted character
+      if (!picker) return;
+      const a = actor('c' + picker.i); if (a) a.frame = Math.floor(view.t / 14) % 2 ? 1 : 0;
+    }, 60);
+    try {
+      return await guard(new Promise(resolve => {
+        picker = {
+          i: start,
+          select(i) {
+            if (i !== this.i) sfx.move();
+            this.i = i;
+            CHARACTERS.forEach((k, j) => { const a = actor('c' + j); a.scale = j === i ? 2 : 1.6; a.dim = j !== i; a.frame = 0; if (j === i) a.hop = 12; });
+            view.cursor = [i ? 160 : 80, 62];
+          },
+          confirm() {
+            sfx.pick(); actor('c' + this.i).hop = 24;
+            const k = CHARACTERS[this.i]; picker = null; resolve(k);
+          },
+        };
+        picker.select(start);
+        ok.addEventListener('click', e => { e.stopPropagation(); if (picker) picker.confirm(); });
+      }));
+    } finally {
+      clearInterval(anim); picker = null; view.cursor = null; clearMenu(); boxText.textContent = '';
+    }
+  }
+
+  /* =====================================================================
      TITLE + MAIN
      ===================================================================== */
   async function titleScreen() {
@@ -984,7 +1049,9 @@
           const choice = await titleScreen();
           if (choice === 'credits') { await creditsPanel(); continue; }
           if (choice === 'new') {
-            state = fresh(); save();
+            const look = await chooseCharacter();
+            await sleep(350);
+            state = fresh(); state.look = look; save();
             Object.assign(walker, { tx: MAP.start.x, ty: MAP.start.y, dir: 'up', path: [], moving: false });
             hudScore = 0;
             await fadeTo(() => setupFloor());
@@ -1031,6 +1098,7 @@
     if (kind === 'final') { fillAnswers(); state.step = 4; finale(); }
     if (kind === 'credits') { setScene('title'); creditsPanel(); }
     if (kind === 'title') { titleScreen(); }
+    if (kind === 'select') { chooseCharacter(+(arg || 0)); }
   }
 
   document.title = C.title;

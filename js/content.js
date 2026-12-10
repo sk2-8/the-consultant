@@ -36,6 +36,7 @@ window.CONTENT = {
     back: "Back",
     backToTitle: "Back to title",
     backToOffice: "Back to office",
+    chooseCharacter: "", // optional heading on the character select screen (empty = no heading)
     lessonHeader: "Key tip",
     walkHint: "Walk to the ! with the arrow keys, or tap a spot to walk there.",
     skipWalk: "Take me there",
