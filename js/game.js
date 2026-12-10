@@ -196,6 +196,7 @@
     function tick() {
       if (!cur || !ac) return;
       const t = TRACKS[cur.name], steps = compiled[cur.name], sd = 60 / t.bpm / 4, q = t.quiet ? 0.7 : 1;
+      if (cur.next < ac.currentTime - 0.1) cur.next = ac.currentTime + 0.05;
       while (cur.next < ac.currentTime + 0.2) {
         const st = steps[cur.step % steps.length], t0 = cur.next, dest = cur.gain;
         if (st.lead) {
@@ -235,7 +236,15 @@
         want = name;
         if (ac) start(name);
       },
-      setMuted(m) { muted = m; if (bus) bus.gain.setTargetAtTime(m ? 0 : LEVEL, ac.currentTime, 0.05); },
+      // set the level directly: chained gain fades are unreliable in iPhone Safari
+      setMuted(m) {
+        muted = m;
+        if (!bus) return;
+        bus.gain.cancelScheduledValues(0);
+        bus.gain.setValueAtTime(m ? 0 : LEVEL, ac.currentTime);
+        if (!m && cur) cur.next = Math.max(cur.next, ac.currentTime + 0.05);
+        dbg('music ' + (m ? 'muted' : 'unmuted') + ', ctx ' + ac.state);
+      },
       pauseForHidden(hidden) { if (!ac) return; if (hidden) ac.suspend(); else { ac.resume(); if (cur) cur.next = Math.max(cur.next, ac.currentTime + 0.05); } },
     };
   })();
@@ -280,7 +289,12 @@
       ensure,
       get muted() { return muted; },
       get ctx() { return ac; },
-      toggle() { muted = !muted; try { localStorage.setItem('influence-muted', muted ? '1' : '0'); } catch (e) {} music.setMuted(muted); },
+      toggle() {
+        muted = !muted;
+        try { localStorage.setItem('influence-muted', muted ? '1' : '0'); } catch (e) {}
+        if (!muted) ensure('unmute');
+        music.setMuted(muted);
+      },
       blip: () => tone(1250, 0.025, { vol: 0.012 }),
       move: () => tone(700, 0.04, { vol: 0.025 }),
       pick: () => seq([880, 1320], 0.05, { vol: 0.03 }),
